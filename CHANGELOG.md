@@ -7,6 +7,10 @@ bump is breaking and a patch is additive.
 
 ## [Unreleased]
 
+### Breaking
+
+- Requires Laterite 0.13: the plugin declares itself in `plugin.yaml`, lists its versions in `updates/version.yaml`, and keeps its descriptors in `descriptors/`.
+
 ### Changed
 
 - Requires Laterite 0.10.

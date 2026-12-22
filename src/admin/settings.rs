@@ -1,5 +1,5 @@
 //! The editable shape of each document; the screens that edit it are the
-//! files under `admin/`, one per document.
+//! files under `descriptors/settings/`, one per document.
 //!
 //! Each document gets a settings model of its own rather than being edited as
 //! itself. The rendering types are nested (a robots group holds an enum of
@@ -346,15 +346,15 @@ impl SecuritySettings {
     }
 }
 
-/// The five screens, each a file under `admin/` beside the crate; the model
+/// The five screens, each a file under `descriptors/settings/`; the model
 /// each file's `code` names is defined above it in this module.
 pub fn items() -> Vec<SettingsItem> {
     vec![
-        laterite_admin::settings!("admin/robots.yaml"),
-        laterite_admin::settings!("admin/sitemap.yaml"),
-        laterite_admin::settings!("admin/llms.yaml"),
-        laterite_admin::settings!("admin/humans.yaml"),
-        laterite_admin::settings!("admin/security.yaml"),
+        laterite_admin::settings!("descriptors/settings/robots.yaml"),
+        laterite_admin::settings!("descriptors/settings/sitemap.yaml"),
+        laterite_admin::settings!("descriptors/settings/llms.yaml"),
+        laterite_admin::settings!("descriptors/settings/humans.yaml"),
+        laterite_admin::settings!("descriptors/settings/security.yaml"),
     ]
 }
 

@@ -66,16 +66,19 @@ pub fn module() -> Box<dyn Module> {
 /// The Rainmill Discovery plugin.
 pub struct DiscoveryModule;
 
+/// What `plugin.yaml` declares: the id, the name and what the plugin needs.
+fn manifest() -> &'static laterite_core::manifest::Manifest {
+    laterite_core::manifest!()
+}
+
 #[async_trait]
 impl Module for DiscoveryModule {
     fn id(&self) -> ModuleId {
-        ModuleId::new(MODULE_ID)
+        manifest().id()
     }
 
-    /// The documents render from YAML under `plugins/rainmill.discovery/`
-    /// in a static website, with no admin.
-    fn supports_static(&self) -> bool {
-        true
+    fn manifest(&self) -> Option<&'static laterite_core::manifest::Manifest> {
+        Some(manifest())
     }
 
     /// The five documents for a static build. `robots.yaml` and `sitemap.yaml`

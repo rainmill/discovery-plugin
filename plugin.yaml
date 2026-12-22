@@ -1,0 +1,7 @@
+code: rainmill.discovery
+name: Discovery
+description: robots.txt, sitemap.xml, llms.txt, humans.txt and security.txt, from one definition for a database-backed site and a static build.
+author: Rainmill
+homepage: https://github.com/rainmill/discovery-plugin
+license: MIT OR Apache-2.0
+static: true

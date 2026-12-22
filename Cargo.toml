@@ -6,15 +6,6 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rainmill/discovery-plugin"
 
-# Marks this crate as a Laterite plugin and names the module it registers, so a
-# tool can tell what it is without building it. Which Laterite it supports is
-# stated by the dependency requirement below, never repeated here.
-[package.metadata.laterite]
-plugin = "rainmill.discovery"
-# Works in a static website: its files render at build time from YAML
-# definitions under plugins/rainmill.discovery/.
-static = true
-
 [features]
 # The admin module: settings screens, public routes, and the content sources
 # other modules contribute. This is what an application installing the plugin
@@ -31,6 +22,10 @@ serde = { version = "1", features = ["derive"] }
 serde-saphyr = "1.3"
 
 laterite-admin = { version = "0.12", optional = true }
+
+[build-dependencies]
+# Embeds plugin.yaml, the version history and descriptors/, and checks the layout.
+laterite-core = "0.12"
 
 [dev-dependencies]
 laterite-core = { version = "0.12", features = ["testing", "sqlite"] }
