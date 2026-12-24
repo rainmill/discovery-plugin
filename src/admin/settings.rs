@@ -12,8 +12,6 @@
 
 use chrono::{DateTime, NaiveDate, TimeZone, Utc};
 use laterite_admin::settings::{SettingsItem, SettingsModel};
-use laterite_admin::Permission;
-use laterite_core::t;
 use serde::{Deserialize, Serialize};
 
 use crate::humans::{Humans, Section};
@@ -24,16 +22,8 @@ use crate::sitemap::{ChangeFreq, Entry, Sitemap};
 
 /// Editing any of these files changes what crawlers are told and what the site
 /// advertises, so it is gated rather than open to every signed-in operator.
+#[cfg(test)]
 pub const PERMISSION: &str = "rainmill.discovery.manage";
-
-pub fn permission() -> Permission {
-    // robots.txt and the sitemap are the panel's business, not an editor's.
-    Permission::new(PERMISSION, t!("Manage site discovery files"), category())
-}
-
-fn category() -> laterite_core::Text {
-    t!("Discovery")
-}
 
 /// Splits a textarea into one entry per non-blank line, trimmed.
 fn lines(value: &str) -> Vec<String> {

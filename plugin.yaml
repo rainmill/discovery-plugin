@@ -5,3 +5,6 @@ author: Rainmill
 homepage: https://github.com/rainmill/discovery-plugin
 license: MIT OR Apache-2.0
 static: true
+permissions:
+  rainmill.discovery.manage:
+    label: Manage site discovery files

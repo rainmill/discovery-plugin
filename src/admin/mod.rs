@@ -144,7 +144,6 @@ impl Module for DiscoveryModule {
     fn register(&self, registry: &mut Registry) {
         use laterite_admin::AdminRegistry;
 
-        registry.add_permission(settings::permission());
         for item in settings::items() {
             registry.add_settings(item);
         }
