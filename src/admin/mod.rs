@@ -5,6 +5,7 @@
 //! nothing about it: they render from a [`SiteContext`](crate::SiteContext), so
 //! the same definitions serve a static build with none of this compiled in.
 
+mod indexnow;
 mod routes;
 mod settings;
 
@@ -13,6 +14,7 @@ use std::sync::Arc;
 use laterite_core::strata::async_trait;
 use laterite_core::{CoreError, CoreResult, Db, MigrationSet, Module, ModuleId, Registry};
 
+pub use indexnow::{IndexNowSettings, PagesChanged, Submit};
 pub use settings::{
     HumansSettings, LlmsSettings, RobotsSettings, SecuritySettings, SitemapSettings,
 };
@@ -143,6 +145,8 @@ impl Module for DiscoveryModule {
 
     fn register(&self, registry: &mut Registry) {
         use laterite_admin::AdminRegistry;
+        use laterite_core::queue::QueueRegistry;
+        use laterite_core::schedule::{ScheduleEntry, ScheduleRegistry};
 
         for item in settings::items() {
             registry.add_settings(item);
@@ -150,6 +154,14 @@ impl Module for DiscoveryModule {
         for route in routes::public_routes() {
             registry.add_public_route(route);
         }
+        registry.add_public_route(indexnow::key_route());
+        registry.add_job::<Submit>();
+        registry.listen::<PagesChanged>(indexnow::Hear);
+        registry.add_schedule(
+            ScheduleEntry::every_minutes("rainmill.discovery::announce_changes", 10)
+                .description("Tell search engines which sitemap pages are new or changed.")
+                .run(indexnow::sweep),
+        );
     }
 }
 

@@ -1,0 +1,21 @@
+# Settings > Discovery > Change notices (IndexNow).
+code: rainmill.discovery.indexnow
+label: Change Notices
+description: Tell search engines when a page is added or changed.
+hint: "Sends the address of a new or changed page to IndexNow, which passes it to Bing, Yandex, Seznam and Naver. Google does not take part. A notice that fails is retried and then listed under Jobs."
+category: Discovery
+icon: megaphone
+order: 25
+permission: rainmill.discovery.manage
+fields:
+  enabled:
+    type: switch
+    label: Send change notices
+    help: "While this is off nothing is sent and the key is not published."
+  key:
+    label: Key
+    help: "Leave blank and one is made on first use. 8 to 128 letters, digits or hyphens. It is published at /indexnow-key.txt."
+  endpoint:
+    label: Service address
+    placeholder: https://api.indexnow.org/indexnow
+    help: "Leave blank for the shared service."

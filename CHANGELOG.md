@@ -7,6 +7,10 @@ bump is breaking and a patch is additive.
 
 ## [Unreleased]
 
+### Added
+
+- Change notices: new, changed and removed sitemap pages are sent to IndexNow, switched on under Settings, Discovery. A module announces a page at once with `PagesChanged`.
+
 ### Breaking
 
 - Requires Laterite 0.13: the plugin declares itself in `plugin.yaml`, lists its versions in `updates/version.yaml`, and keeps its descriptors in `descriptors/`.

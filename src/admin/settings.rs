@@ -342,6 +342,7 @@ pub fn items() -> Vec<SettingsItem> {
     vec![
         laterite_admin::settings!("descriptors/settings/robots.yaml"),
         laterite_admin::settings!("descriptors/settings/sitemap.yaml"),
+        laterite_admin::settings!("descriptors/settings/indexnow.yaml"),
         laterite_admin::settings!("descriptors/settings/llms.yaml"),
         laterite_admin::settings!("descriptors/settings/humans.yaml"),
         laterite_admin::settings!("descriptors/settings/security.yaml"),
@@ -611,11 +612,11 @@ mod tests {
     #[test]
     fn every_screen_is_gated_and_stores_under_its_own_code() {
         let codes: Vec<String> = items().iter().map(|i| i.code.clone()).collect();
-        assert_eq!(codes.len(), 5);
+        assert_eq!(codes.len(), 6);
         let mut unique = codes.clone();
         unique.sort();
         unique.dedup();
-        assert_eq!(unique.len(), 5, "two screens share a storage code");
+        assert_eq!(unique.len(), 6, "two screens share a storage code");
         assert!(items()
             .iter()
             .all(|i| i.permission.as_deref() == Some(PERMISSION)));

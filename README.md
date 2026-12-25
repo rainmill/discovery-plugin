@@ -98,6 +98,43 @@ registry.add(UrlSourceReg::new("acme.pages", Arc::new(Pages)));
 Sources are collected once at boot, so registration order does not matter, and
 the sitemap never goes looking for content: content declares itself.
 
+## Change notices (IndexNow)
+
+**Settings → Discovery → Change Notices** sends the address of a new, changed
+or removed page to [IndexNow](https://www.indexnow.org), which passes it to
+Bing, Yandex, Seznam and Naver. Google does not take part.
+
+Setting | Meaning
+--- | ---
+Send change notices | Off by default. While off, nothing is sent and the key is not published.
+Key | Blank makes one on first use. Published at `/indexnow-key.txt`.
+Service address | Blank is `https://api.indexnow.org/indexnow`.
+
+Every ten minutes the plugin compares the sitemap with the one it saw last and
+announces what moved: a new address, one whose `lastmod` is newer, one that is
+gone. A module that contributes a `UrlSource` is announced with no further code.
+The first look announces the whole sitemap.
+
+A module announces a page at once with the event:
+
+```rust
+use rainmill_discovery::admin::PagesChanged;
+
+events.emit(&PagesChanged::new(["/news/first"])).await;
+```
+
+A path is put on the site's address; an absolute address is sent as given.
+
+Answer from the service | What happens
+--- | ---
+`200`, `202` | Done.
+`429` | Sent again after the wait the service names.
+`5xx`, or no answer | Retried five times, then listed under **Settings → System → Jobs**.
+`400`, `403`, `422` | Listed under Jobs at once: the key or the addresses were refused.
+
+A save never waits for a notice or fails with one. The sitemap carries every
+address whether or not a notice went.
+
 ## Editing
 
 With the `admin` feature, each document gets a settings screen under Discovery,

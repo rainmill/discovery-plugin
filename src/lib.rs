@@ -31,6 +31,7 @@ pub mod admin;
 #[cfg(feature = "admin")]
 pub use admin::module;
 pub mod humans;
+pub mod indexnow;
 pub mod llms;
 pub mod robots;
 pub mod security;
