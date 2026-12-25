@@ -132,6 +132,37 @@ No sections returned | The module adds nothing.
 Sources are read on each request. A static build reads them once, when
 `llms.yaml` exists.
 
+## A file for one part of the site
+
+A module serves an `llms.txt` of its own for the pages under a path, and the
+site's file links to it under **More detail**:
+
+```rust
+use rainmill_discovery::admin::{llms_file, LlmsFile};
+use rainmill_discovery::llms::{Link, LinkSection, Llms};
+
+#[async_trait]
+impl LlmsFile for NewsFile {
+    async fn file(&self, db: &Db) -> Llms {
+        let mut articles = LinkSection::new("Articles");
+        for article in published(db).await {
+            articles = articles.link(Link::new(article.title, article.path).note(article.date));
+        }
+        Llms { title: "Acme news".into(), sections: vec![articles], ..Default::default() }
+    }
+}
+
+// from the module's `register`
+llms_file(registry, "/news", "News, article by article", Some("Every article with its date"), Arc::new(NewsFile));
+```
+
+Argument | Meaning
+--- | ---
+`path` | The path the file covers. It is served at `{path}/llms.txt`.
+`title` | The link's text in the site's file.
+`note` | What follows the link there.
+`file` | What answers with the file, read on each request.
+
 ## Change notices (IndexNow)
 
 **Settings → Discovery → Change Notices** sends the address of a new, changed

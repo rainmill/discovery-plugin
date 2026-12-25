@@ -9,6 +9,7 @@ bump is breaking and a patch is additive.
 
 ### Added
 
+- `llms_file`: a module serves an `llms.txt` for the pages under one path, linked from the site's file.
 - `LlmsSource`: a module contributes sections of `llms.txt` from its records, read on each request. A section takes an optional summary paragraph.
 - Change notices: pages are sent to IndexNow as they change, switched on under Settings, Discovery. A module declares its records' pages with `PageSourceReg` or announces them with `PagesChanged`; an hourly look at the sitemap catches the rest.
 

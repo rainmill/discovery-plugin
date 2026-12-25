@@ -87,6 +87,50 @@ impl LlmsSourceReg {
     }
 }
 
+/// A module's own `llms.txt` for the pages under one path of the site.
+///
+/// The site's file stays short and links here; a reader after detail about
+/// those pages fetches this one. It is read on each request.
+#[async_trait]
+pub trait LlmsFile: Send + Sync + 'static {
+    /// The file: its name, summary and sections.
+    async fn file(&self, db: &Db) -> crate::llms::Llms;
+}
+
+/// A registered [`LlmsFile`]: the path it covers and how the site's file
+/// links to it.
+pub struct LlmsFileReg {
+    /// The path the file covers, such as `/docs`. It is served at
+    /// `/docs/llms.txt`.
+    pub path: String,
+    /// The link's text in the site's file.
+    pub title: String,
+    /// What the link's note says the file holds.
+    pub note: Option<String>,
+    pub file: Arc<dyn LlmsFile>,
+}
+
+/// Serves `file` at `{path}/llms.txt` and links it from the site's file as
+/// `title`, with `note` after it. Called from a module's `register`.
+pub fn llms_file(
+    registry: &mut Registry,
+    path: &str,
+    title: &str,
+    note: Option<&str>,
+    file: Arc<dyn LlmsFile>,
+) {
+    use laterite_admin::AdminRegistry;
+
+    let path = format!("/{}", path.trim_matches('/'));
+    registry.add_public_route(routes::section_route(&path, file.clone()));
+    registry.add(LlmsFileReg {
+        path,
+        title: title.to_string(),
+        note: note.map(str::to_string),
+        file,
+    });
+}
+
 /// Every `lat` plugin exposes `module()`, so the generated manifest collects it
 /// without naming the type.
 pub fn module() -> Box<dyn Module> {

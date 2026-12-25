@@ -18,7 +18,7 @@ use laterite_core::Db;
 use super::settings::{
     HumansSettings, LlmsSettings, RobotsSettings, SecuritySettings, SitemapSettings,
 };
-use super::{LlmsSourceReg, UrlSourceReg};
+use super::{LlmsFileReg, LlmsSourceReg, UrlSourceReg};
 use crate::sitemap::Sitemap;
 use crate::{SiteContext, SiteFile};
 
@@ -42,6 +42,8 @@ struct Serve {
     admin_path: Arc<str>,
     sources: Arc<Vec<Arc<dyn super::UrlSource>>>,
     llms: Arc<Vec<Arc<dyn super::LlmsSource>>>,
+    /// The section files other modules serve: (address, title, note).
+    files: Arc<Vec<(String, String, Option<String>)>>,
 }
 
 impl Serve {
@@ -80,6 +82,18 @@ impl Serve {
                     contributed.extend(source.sections(&self.db).await);
                 }
                 file.contribute(contributed);
+                // A file a module serves for its own pages is linked last
+                // of the site's sections, where a reader after detail looks.
+                if !self.files.is_empty() {
+                    let mut more = crate::llms::LinkSection::new("More detail")
+                        .summary("A file like this one for one part of the site.");
+                    for (address, title, note) in self.files.iter() {
+                        let mut link = crate::llms::Link::new(title.clone(), address.clone());
+                        link.note = note.clone();
+                        more = more.link(link);
+                    }
+                    file.sections.push(more);
+                }
                 (file.content_type(), file.render(&cx))
             }
             Document::Humans => {
@@ -134,6 +148,18 @@ impl PublicRoute for FileRoute {
                     .map(|reg| reg.source.clone())
                     .collect(),
             ),
+            files: Arc::new(
+                ctx.contributions::<LlmsFileReg>()
+                    .into_iter()
+                    .map(|reg| {
+                        (
+                            format!("{}/llms.txt", reg.path),
+                            reg.title.clone(),
+                            reg.note.clone(),
+                        )
+                    })
+                    .collect(),
+            ),
         };
         Router::new().route(
             "/",
@@ -143,6 +169,37 @@ impl PublicRoute for FileRoute {
             }),
         )
     }
+}
+
+/// One module's file for the pages under a path.
+struct SectionRoute(Arc<dyn super::LlmsFile>);
+
+impl PublicRoute for SectionRoute {
+    fn mount(&self, ctx: &RouteCtx) -> Router {
+        let file = self.0.clone();
+        let db = ctx.db().clone();
+        let cx = SiteContext::new(ctx.base_url()).with_admin(ctx.admin_path());
+        Router::new().route(
+            "/",
+            get(move |headers: HeaderMap| {
+                let (file, db, cx) = (file.clone(), db.clone(), cx.clone());
+                async move {
+                    let document = file.file(&db).await;
+                    laterite_admin::http_cache::conditional(
+                        &headers,
+                        &document.content_type(),
+                        laterite_admin::http_cache::REVALIDATE,
+                        document.render(&cx).into_bytes(),
+                    )
+                }
+            }),
+        )
+    }
+}
+
+/// The route serving `file` at `{path}/llms.txt`.
+pub(super) fn section_route(path: &str, file: Arc<dyn super::LlmsFile>) -> PublicRouteReg {
+    PublicRouteReg::new(format!("{path}/llms.txt"), Arc::new(SectionRoute(file)))
 }
 
 pub fn public_routes() -> Vec<PublicRouteReg> {
