@@ -221,6 +221,7 @@ impl LlmsSettings {
                 Some(section) => section.links.push(link),
                 None => sections.push(LinkSection {
                     title: name,
+                    summary: None,
                     links: vec![link],
                 }),
             }

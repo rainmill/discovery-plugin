@@ -41,6 +41,9 @@ impl Link {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct LinkSection {
     pub title: String,
+    /// A short paragraph under the heading, before the links.
+    #[serde(default)]
+    pub summary: Option<String>,
     #[serde(default)]
     pub links: Vec<Link>,
 }
@@ -49,8 +52,15 @@ impl LinkSection {
     pub fn new(title: impl Into<String>) -> Self {
         Self {
             title: title.into(),
+            summary: None,
             links: Vec::new(),
         }
+    }
+
+    /// A short paragraph under the heading: what the section covers.
+    pub fn summary(mut self, summary: impl Into<String>) -> Self {
+        self.summary = Some(summary.into());
+        self
     }
 
     pub fn link(mut self, link: Link) -> Self {
@@ -79,6 +89,33 @@ pub struct Llms {
     pub optional: Option<LinkSection>,
 }
 
+impl Llms {
+    /// Puts sections other modules answer for ahead of the site's own. One
+    /// whose title a section already carries joins it, and one titled
+    /// Optional joins the links a reader may skip.
+    pub fn contribute(&mut self, contributed: Vec<LinkSection>) {
+        let own = std::mem::take(&mut self.sections);
+        for section in contributed.into_iter().chain(own) {
+            if section.title.eq_ignore_ascii_case("optional") {
+                self.optional
+                    .get_or_insert_with(|| LinkSection::new("Optional"))
+                    .links
+                    .extend(section.links);
+                continue;
+            }
+            match self.sections.iter_mut().find(|s| s.title == section.title) {
+                Some(found) => {
+                    if found.summary.is_none() {
+                        found.summary = section.summary;
+                    }
+                    found.links.extend(section.links);
+                }
+                None => self.sections.push(section),
+            }
+        }
+    }
+}
+
 impl SiteFile for Llms {
     fn path(&self) -> &str {
         "/llms.txt"
@@ -104,6 +141,7 @@ impl SiteFile for Llms {
                 cx,
                 &LinkSection {
                     title: "Optional".to_string(),
+                    summary: None,
                     links: optional.links.clone(),
                 },
             ));
@@ -133,6 +171,9 @@ impl SiteFile for Llms {
 
 fn render_section(cx: &SiteContext, section: &LinkSection) -> String {
     let mut out = format!("\n## {}\n\n", section.title);
+    if let Some(summary) = &section.summary {
+        out.push_str(&format!("{summary}\n\n"));
+    }
     for link in &section.links {
         let url = if link.url.starts_with("http://") || link.url.starts_with("https://") {
             link.url.clone()
@@ -166,6 +207,7 @@ mod tests {
                 .link(Link::new("API", "/api/"))],
             optional: Some(LinkSection {
                 title: String::new(),
+                summary: None,
                 links: vec![Link::new("Changelog", "/changelog/")],
             }),
         };
@@ -214,5 +256,36 @@ mod tests {
             ..Default::default()
         };
         assert!(llms.problems().iter().any(|p| p.field == "details"));
+    }
+
+    #[test]
+    fn contributed_sections_come_first_and_join_one_of_the_same_title() {
+        let mut llms = Llms {
+            title: "Acme".to_string(),
+            sections: vec![
+                LinkSection::new("Site").link(Link::new("About", "/about")),
+                LinkSection::new("News").link(Link::new("Archive", "/news/archive")),
+            ],
+            ..Default::default()
+        };
+        llms.contribute(vec![
+            LinkSection::new("News")
+                .summary("What the company announced.")
+                .link(Link::new("Latest", "/news")),
+            LinkSection::new("Optional").link(Link::new("Feed", "/feed.xml")),
+        ]);
+        let out = llms.render(&cx());
+        // The contributed section leads, with the site's link to it after.
+        let (news, site) = (out.find("## News").unwrap(), out.find("## Site").unwrap());
+        assert!(news < site, "{out}");
+        assert_eq!(out.matches("## News").count(), 1, "{out}");
+        assert!(
+            out.contains("## News\n\nWhat the company announced.\n\n- [Latest]"),
+            "{out}"
+        );
+        assert!(out.contains("- [Archive](https://acme.example/news/archive)"));
+        assert!(out
+            .trim_end()
+            .ends_with("- [Feed](https://acme.example/feed.xml)"));
     }
 }

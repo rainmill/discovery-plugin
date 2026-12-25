@@ -9,10 +9,12 @@ bump is breaking and a patch is additive.
 
 ### Added
 
+- `LlmsSource`: a module contributes sections of `llms.txt` from its records, read on each request. A section takes an optional summary paragraph.
 - Change notices: new, changed and removed sitemap pages are sent to IndexNow, switched on under Settings, Discovery. A module announces a page at once with `PagesChanged`.
 
 ### Breaking
 
+- `llms::LinkSection` has a `summary` field: build one with `LinkSection::new`.
 - Requires Laterite 0.13: the plugin declares itself in `plugin.yaml`, lists its versions in `updates/version.yaml`, and keeps its descriptors in `descriptors/`.
 
 ### Changed

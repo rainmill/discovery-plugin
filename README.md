@@ -98,6 +98,40 @@ registry.add(UrlSourceReg::new("acme.pages", Arc::new(Pages)));
 Sources are collected once at boot, so registration order does not matter, and
 the sitemap never goes looking for content: content declares itself.
 
+## Contributing sections to llms.txt
+
+The site's name, summary and guidance are written under **Settings → Discovery
+→ Summary for Language Models**. A module adds the sections that follow its
+records:
+
+```rust
+use rainmill_discovery::admin::{LlmsSource, LlmsSourceReg};
+use rainmill_discovery::llms::{Link, LinkSection};
+
+#[async_trait]
+impl LlmsSource for News {
+    async fn sections(&self, db: &Db) -> Vec<LinkSection> {
+        let count = published(db).await;
+        vec![LinkSection::new("News")
+            .summary("What the company announced.")
+            .link(Link::new("Latest", "/news").note(format!("{count} articles")))]
+    }
+}
+
+// from the module's `register`
+registry.add(LlmsSourceReg::new("acme.news", Arc::new(News)));
+```
+
+Rule | Result
+--- | ---
+Order | Contributed sections first, in the order their modules registered, then the site's own, then `Optional`.
+Same title | The sections join: the first summary is kept and the links follow one another.
+Title `Optional` | The links join those a reader may skip.
+No sections returned | The module adds nothing.
+
+Sources are read on each request. A static build reads them once, when
+`llms.yaml` exists.
+
 ## Change notices (IndexNow)
 
 **Settings → Discovery → Change Notices** sends the address of a new, changed

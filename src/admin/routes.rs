@@ -18,7 +18,7 @@ use laterite_core::Db;
 use super::settings::{
     HumansSettings, LlmsSettings, RobotsSettings, SecuritySettings, SitemapSettings,
 };
-use super::UrlSourceReg;
+use super::{LlmsSourceReg, UrlSourceReg};
 use crate::sitemap::Sitemap;
 use crate::{SiteContext, SiteFile};
 
@@ -41,6 +41,7 @@ struct Serve {
     base_url: Arc<str>,
     admin_path: Arc<str>,
     sources: Arc<Vec<Arc<dyn super::UrlSource>>>,
+    llms: Arc<Vec<Arc<dyn super::LlmsSource>>>,
 }
 
 impl Serve {
@@ -73,7 +74,12 @@ impl Serve {
                 (file.content_type(), file.render(&cx))
             }
             Document::Llms => {
-                let file = load::<LlmsSettings>(&self.db).await.into_document();
+                let mut file = load::<LlmsSettings>(&self.db).await.into_document();
+                let mut contributed = Vec::new();
+                for source in self.llms.iter() {
+                    contributed.extend(source.sections(&self.db).await);
+                }
+                file.contribute(contributed);
                 (file.content_type(), file.render(&cx))
             }
             Document::Humans => {
@@ -118,6 +124,12 @@ impl PublicRoute for FileRoute {
             // registration order does not matter.
             sources: Arc::new(
                 ctx.contributions::<UrlSourceReg>()
+                    .into_iter()
+                    .map(|reg| reg.source.clone())
+                    .collect(),
+            ),
+            llms: Arc::new(
+                ctx.contributions::<LlmsSourceReg>()
                     .into_iter()
                     .map(|reg| reg.source.clone())
                     .collect(),

@@ -59,6 +59,34 @@ impl UrlSourceReg {
     }
 }
 
+/// A module that answers for a section of `llms.txt`.
+///
+/// The site's name, summary and guidance are written by a person, under
+/// Settings. What a module publishes changes with its records, so the module
+/// says it: the sections it returns are read on each request and put ahead of
+/// the site's own. A section sharing a title with another joins it.
+#[async_trait]
+pub trait LlmsSource: Send + Sync + 'static {
+    /// The sections this module wants in the file, with their links.
+    async fn sections(&self, db: &Db) -> Vec<crate::llms::LinkSection>;
+}
+
+/// A registered [`LlmsSource`], named for diagnostics. Sources answer in the
+/// order their modules registered.
+pub struct LlmsSourceReg {
+    pub name: String,
+    pub source: Arc<dyn LlmsSource>,
+}
+
+impl LlmsSourceReg {
+    pub fn new(name: impl Into<String>, source: Arc<dyn LlmsSource>) -> Self {
+        Self {
+            name: name.into(),
+            source,
+        }
+    }
+}
+
 /// Every `lat` plugin exposes `module()`, so the generated manifest collects it
 /// without naming the type.
 pub fn module() -> Box<dyn Module> {
@@ -125,7 +153,12 @@ impl Module for DiscoveryModule {
         }
         out.push(Box::new(sitemap));
 
-        if let Some(llms) = read_yaml::<Llms>(&cx.files.join("llms.yaml"))? {
+        if let Some(mut llms) = read_yaml::<Llms>(&cx.files.join("llms.yaml"))? {
+            let mut contributed = Vec::new();
+            for reg in cx.registry.contributions::<LlmsSourceReg>() {
+                contributed.extend(reg.item.source.sections(cx.db).await);
+            }
+            llms.contribute(contributed);
             out.push(Box::new(llms));
         }
         if let Some(humans) = read_yaml::<Humans>(&cx.files.join("humans.yaml"))? {
