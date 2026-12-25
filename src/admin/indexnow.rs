@@ -12,7 +12,9 @@ use laterite_admin::routes::{PublicRoute, RouteCtx};
 use laterite_admin::settings::SettingsModel;
 use laterite_core::queue::{Job, JobCx, JobError};
 use laterite_core::strata::async_trait;
-use laterite_core::{Db, Event, EventCx, EventError, Listener};
+use laterite_core::{
+    Db, Event, EventCx, EventError, Listener, ModelListener, Op, Queue, Record, SavedCx,
+};
 use serde::{Deserialize, Serialize};
 
 use super::settings::SitemapSettings;
@@ -25,6 +27,11 @@ static BASE: OnceLock<String> = OnceLock::new();
 
 /// Every module's sitemap source, collected with the routes.
 static SOURCES: OnceLock<Vec<Arc<dyn UrlSource>>> = OnceLock::new();
+
+/// The queue and every [`PageSourceReg`], collected with the routes, for the
+/// listener that hears record writes.
+static QUEUE: OnceLock<Queue> = OnceLock::new();
+static PAGES: OnceLock<Vec<(String, PagesOf)>> = OnceLock::new();
 
 /// Where the sitemap as last seen is kept: each address and when it changed.
 const SEEN: &str = "rainmill.discovery::indexnow.seen";
@@ -83,6 +90,77 @@ async fn keyed(db: &Db) -> Result<IndexNowSettings, String> {
         .await
         .map_err(|e| e.to_string())?;
     Ok(current)
+}
+
+type PagesOf = Arc<dyn Fn(&Record) -> Vec<String> + Send + Sync>;
+
+/// A kind of record that has pages on the site.
+///
+/// A module registers one for an entity it owns, with a function from a
+/// record to the paths of the pages it changes. Each time such a record is
+/// saved or deleted through the record layer, those pages are announced.
+///
+/// The function gets the record as the write held it, which for a form is
+/// the fields the form carries. It answers with no paths for a record that
+/// has no page, such as a draft.
+pub struct PageSourceReg {
+    /// The entity whose records have pages.
+    pub entity: String,
+    /// The pages a record changes: paths on this site or absolute addresses.
+    pub pages: PagesOf,
+}
+
+impl PageSourceReg {
+    /// Records of `entity` change the pages `pages` answers with.
+    pub fn for_entity(
+        entity: impl Into<String>,
+        pages: impl Fn(&Record) -> Vec<String> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            entity: entity.into(),
+            pages: Arc::new(pages),
+        }
+    }
+}
+
+/// Hears every record write and announces the pages of the kinds declared.
+pub(super) struct Records;
+
+impl Records {
+    async fn announce(db: &Db, rec: &Record) {
+        let (Some(sources), Some(queue)) = (PAGES.get(), QUEUE.get()) else {
+            return;
+        };
+        let paths: Vec<String> = sources
+            .iter()
+            .filter(|(entity, _)| entity == rec.entity())
+            .flat_map(|(_, pages)| pages(rec))
+            .collect();
+        if paths.is_empty() || !settings(db).await.enabled {
+            return;
+        }
+        let base = BASE.get().map(String::as_str);
+        let urls: Vec<String> = paths.iter().filter_map(|p| absolute(base, p)).collect();
+        if urls.is_empty() {
+            return;
+        }
+        // The write is already committed and must not hear of a failure here:
+        // the hourly look at the sitemap announces what this could not.
+        if let Err(e) = queue.push(&Submit { urls }).await {
+            tracing::warn!(error = %e, entity = rec.entity(), "a change notice could not be queued");
+        }
+    }
+}
+
+#[async_trait]
+impl ModelListener for Records {
+    async fn after_save(&self, cx: &SavedCx<'_>, rec: &Record, _op: Op) {
+        Self::announce(cx.db(), rec).await;
+    }
+
+    async fn after_delete(&self, cx: &SavedCx<'_>, rec: &Record) {
+        Self::announce(cx.db(), rec).await;
+    }
 }
 
 /// Pages were added, changed or removed.
@@ -245,6 +323,13 @@ pub(super) struct KeyFile;
 impl PublicRoute for KeyFile {
     fn mount(&self, ctx: &RouteCtx) -> Router {
         let _ = BASE.set(ctx.base_url().trim_end_matches('/').to_string());
+        let _ = QUEUE.set(ctx.queue().clone());
+        let _ = PAGES.set(
+            ctx.contributions::<PageSourceReg>()
+                .into_iter()
+                .map(|reg| (reg.entity.clone(), reg.pages.clone()))
+                .collect(),
+        );
         let _ = SOURCES.set(
             ctx.contributions::<UrlSourceReg>()
                 .into_iter()
@@ -279,8 +364,8 @@ pub(super) fn key_route() -> laterite_admin::routes::PublicRouteReg {
 }
 
 /// Looks at the sitemap and announces what moved since the last look: a new
-/// page, one whose last change is newer, one that is gone. A module that
-/// lists its pages in the sitemap is announced with no code of its own.
+/// page, one whose last change is newer, one that is gone. This catches what
+/// no event told of: a page changed by an import, a command or the calendar.
 pub(super) async fn sweep(
     cx: laterite_core::schedule::ScheduleCx,
 ) -> laterite_core::CoreResult<()> {

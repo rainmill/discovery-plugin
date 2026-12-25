@@ -144,20 +144,38 @@ Send change notices | Off by default. While off, nothing is sent and the key is 
 Key | Blank makes one on first use. Published at `/indexnow-key.txt`.
 Service address | Blank is `https://api.indexnow.org/indexnow`.
 
-Every ten minutes the plugin compares the sitemap with the one it saw last and
-announces what moved: a new address, one whose `lastmod` is newer, one that is
-gone. A module that contributes a `UrlSource` is announced with no further code.
-The first look announces the whole sitemap.
+A module declares which of its records have pages, and each save or delete
+of one through the record layer is announced:
 
-A module announces a page at once with the event:
+```rust
+use rainmill_discovery::admin::PageSourceReg;
+
+registry.add(PageSourceReg::for_entity("article", |article| {
+    match (article.text("status"), article.text("slug")) {
+        (Some("published"), Some(slug)) => vec![format!("/news/{slug}"), "/news".into()],
+        _ => Vec::new(),
+    }
+}));
+```
+
+The function gets the record as the write held it and answers with every page
+the record changes, or none for a record without a page.
+
+A write that does not go through the record layer (a command, a job, a
+transaction of the module's own) announces its pages with the event, once
+it has committed:
 
 ```rust
 use rainmill_discovery::admin::PagesChanged;
 
-events.emit(&PagesChanged::new(["/news/first"])).await;
+events.emit(&PagesChanged::new(["/news/first", "/news"])).await;
 ```
 
 A path is put on the site's address; an absolute address is sent as given.
+
+Once an hour the plugin compares the sitemap with the one it saw last and
+announces what no event told of: a new address, one whose `lastmod` is newer,
+one that is gone. The first look announces the whole sitemap.
 
 Answer from the service | What happens
 --- | ---

@@ -14,7 +14,7 @@ use std::sync::Arc;
 use laterite_core::strata::async_trait;
 use laterite_core::{CoreError, CoreResult, Db, MigrationSet, Module, ModuleId, Registry};
 
-pub use indexnow::{IndexNowSettings, PagesChanged, Submit};
+pub use indexnow::{IndexNowSettings, PageSourceReg, PagesChanged, Submit};
 pub use settings::{
     HumansSettings, LlmsSettings, RobotsSettings, SecuritySettings, SitemapSettings,
 };
@@ -190,9 +190,12 @@ impl Module for DiscoveryModule {
         registry.add_public_route(indexnow::key_route());
         registry.add_job::<Submit>();
         registry.listen::<PagesChanged>(indexnow::Hear);
+        registry.add(laterite_core::ModelListenerReg::all(Arc::new(
+            indexnow::Records,
+        )));
         registry.add_schedule(
-            ScheduleEntry::every_minutes("rainmill.discovery::announce_changes", 10)
-                .description("Tell search engines which sitemap pages are new or changed.")
+            ScheduleEntry::hourly("rainmill.discovery::announce_changes")
+                .description("Tell search engines which sitemap pages changed without an event.")
                 .run(indexnow::sweep),
         );
     }

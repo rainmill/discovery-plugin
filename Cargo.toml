@@ -11,7 +11,7 @@ repository = "https://github.com/rainmill/discovery-plugin"
 # other modules contribute. This is what an application installing the plugin
 # wants.
 default = ["admin"]
-admin = ["dep:laterite-admin", "dep:reqwest", "dep:rand"]
+admin = ["dep:laterite-admin", "dep:reqwest", "dep:rand", "dep:tracing"]
 
 [dependencies]
 # The documents render from the framework's site envelope (`laterite_core::site`).
@@ -26,6 +26,7 @@ laterite-admin = { version = "0.13", optional = true }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"], optional = true }
 # Makes the site's IndexNow key.
 rand = { version = "0.8", optional = true }
+tracing = { version = "0.1", optional = true }
 
 [build-dependencies]
 # Embeds plugin.yaml, the version history and descriptors/, and checks the layout.

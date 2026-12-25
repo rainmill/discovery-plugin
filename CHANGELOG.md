@@ -10,7 +10,7 @@ bump is breaking and a patch is additive.
 ### Added
 
 - `LlmsSource`: a module contributes sections of `llms.txt` from its records, read on each request. A section takes an optional summary paragraph.
-- Change notices: new, changed and removed sitemap pages are sent to IndexNow, switched on under Settings, Discovery. A module announces a page at once with `PagesChanged`.
+- Change notices: pages are sent to IndexNow as they change, switched on under Settings, Discovery. A module declares its records' pages with `PageSourceReg` or announces them with `PagesChanged`; an hourly look at the sitemap catches the rest.
 
 ### Breaking
 
